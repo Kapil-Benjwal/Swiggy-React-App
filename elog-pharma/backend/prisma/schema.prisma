@@ -1,0 +1,92 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  name        String   @unique // ADMIN, SUPERVISOR, OPERATOR, QA
+  permissions Permission[]
+  users       User[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Permission {
+  id        String   @id @default(cuid())
+  action    String   // e.g., READ, WRITE, EDIT, APPROVE
+  resource  String   // e.g., MACHINE, CLEANING, USER
+  roleId    String
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+model User {
+  id             String   @id @default(cuid())
+  email          String   @unique
+  fullName       String
+  passwordHash   String
+  roleId         String
+  role           Role     @relation(fields: [roleId], references: [id])
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  cleaningEvents CleaningEvent[]
+  approvedEvents CleaningEvent[] @relation("ApprovedBy")
+  auditLogs      AuditLog[]
+}
+
+model Machine {
+  id          String         @id @default(cuid())
+  code        String         @unique
+  name        String
+  location    String
+  isActive    Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  cleanings   CleaningEvent[]
+}
+
+model CleaningEvent {
+  id              String   @id @default(cuid())
+  machineId       String
+  machine         Machine  @relation(fields: [machineId], references: [id])
+  performedById   String
+  performedBy     User     @relation(fields: [performedById], references: [id])
+  startedAt       DateTime
+  completedAt     DateTime
+  cleaningMethod  String
+  detergentsUsed  String
+  status          String   // DRAFT, SUBMITTED, APPROVED, REJECTED
+  comments        String?
+  approvedById    String?
+  approvedBy      User?    @relation("ApprovedBy", fields: [approvedById], references: [id])
+  approvedAt      DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  auditLogs       AuditLog[]
+}
+
+model AuditLog {
+  id            String   @id @default(cuid())
+  entity        String   // CLEANING_EVENT, MACHINE, USER
+  entityId      String
+  action        String   // CREATE, UPDATE, DELETE, SUBMIT, APPROVE, REJECT, LOGIN
+  performedById String?
+  performedBy   User?    @relation(fields: [performedById], references: [id])
+  cleaningEventId String?
+  cleaningEvent   CleaningEvent? @relation(fields: [cleaningEventId], references: [id])
+  timestamp     DateTime @default(now())
+  details       String?
+}
